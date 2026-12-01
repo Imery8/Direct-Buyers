@@ -24,8 +24,11 @@ create table if not exists public.submissions (
 create index if not exists submissions_created_at_idx on public.submissions (created_at desc);
 create index if not exists submissions_status_idx on public.submissions (status);
 
--- Lock the table down: only the server (service role key) can read or write it.
+-- Lock the table down: only the server (service role / secret key) can read or write it.
 alter table public.submissions enable row level security;
+revoke all on public.submissions from anon, authenticated;
+-- Newer Supabase projects don't grant table access automatically, so give the server key what it needs.
+grant select, insert, update on public.submissions to service_role;
 
 -- Private bucket for car photos. The site hands out short-lived signed URLs for uploads and viewing.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
