@@ -31,6 +31,9 @@ export type Submission = SubmissionInput & {
   id: string;
   createdAt: string;
   status: Status;
+  statusChangedAt: string;
+  /** Set when the daily cleanup deleted this offer's photos. */
+  photosRemovedAt: string | null;
 };
 
 /** Where the browser should PUT one photo's bytes. */

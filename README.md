@@ -42,9 +42,23 @@ Open http://localhost:3000. With no Supabase or Resend keys:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `RESEND_API_KEY`
+   - `CRON_SECRET`: generate with `openssl rand -hex 32`. Lets Vercel run the daily job (see below).
    - `NOTIFY_EMAIL`: who gets offer emails (comma-separate several)
    - `EMAIL_FROM` (optional): e.g. `Direct Auto Buyers <offers@yourdomain.com>` once a domain is verified in Resend; defaults to Resend's test sender
    - `BUSINESS_TIMEZONE` (optional): time zone for inbox dates, defaults to `America/Chicago`
+   - `PASSED_PHOTO_RETENTION_DAYS` (optional): days before photos of "Passed" offers are deleted, defaults to `30`
+   - `ORPHAN_PHOTO_HOURS` (optional): hours before uploaded photos that no offer uses are deleted, defaults to `24`
 4. Deploy, submit a test car, and check that the email arrives and its link opens the offer.
 
 The service role key stays on the server only. The browser never sees it.
+
+## Daily maintenance
+
+[`vercel.json`](vercel.json) tells Vercel to call `/api/cron/daily` every day at 10:00 UTC (about 4–5 AM Central). It only runs with the right `CRON_SECRET`. Each run:
+1. Reads from the database, so a free Supabase project never pauses for inactivity.
+2. Deletes the photos of offers marked **Passed** more than 30 days ago. The offer details are kept, and the inbox shows when the photos were removed.
+3. Deletes uploaded photos that no offer uses (abandoned forms, junk uploads, offers deleted in Supabase) once they're 24 hours old.
+
+Each run touches at most 200 offers or folders. Results appear in Vercel → Logs (search for `[cron]`).
+
+**Upgrading an existing database:** if you ran `schema.sql` before this feature existed, also run [`supabase/migrations/002_photo_cleanup.sql`](supabase/migrations/002_photo_cleanup.sql).

@@ -45,21 +45,33 @@ async function Detail({ params }: { params: PageProps<"/admin/[id]">["params"] }
       </div>
 
       {/* Photos */}
-      <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {photos.map((url, i) => (
-          <a
-            key={i}
-            href={url}
-            target="_blank"
-            rel="noreferrer"
-            className={`block overflow-hidden rounded-xl bg-cream ${i === 0 ? "col-span-2 row-span-2 aspect-[4/3]" : "aspect-[4/3]"}`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={url} alt={`${car} photo ${i + 1}`} className="h-full w-full object-cover transition hover:scale-[1.02]" />
-          </a>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted">Click a photo to open it full size.</p>
+      {s.photosRemovedAt ? (
+        <div className="mt-6 rounded-2xl bg-paper p-6 text-center text-sm text-muted ring-1 ring-line">
+          Photos were removed on {formatWhenFull(s.photosRemovedAt)}, 30 days after this offer was marked Passed.
+          The details below are kept.
+        </div>
+      ) : (
+        <>
+          <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {photos.map((url, i) => (
+              <a
+                key={i}
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className={`block overflow-hidden rounded-xl bg-cream ${i === 0 ? "col-span-2 row-span-2 aspect-[4/3]" : "aspect-[4/3]"}`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={`${car} photo ${i + 1}`} className="h-full w-full object-cover transition hover:scale-[1.02]" />
+              </a>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Click a photo to open it full size.
+            {s.status === "passed" && " Photos of passed offers are deleted automatically after 30 days."}
+          </p>
+        </>
+      )}
 
       <div className="mt-8 grid gap-6 md:grid-cols-[1fr_280px]">
         <div className="flex flex-col gap-6">

@@ -18,11 +18,17 @@ create table if not exists public.submissions (
   email         text not null default '',
   zip           text not null,
 
-  photos        text[] not null default '{}'
+  photos        text[] not null default '{}',
+
+  -- Used by the daily cleanup (see src/app/api/cron/daily).
+  status_changed_at timestamptz not null default now(),
+  photos_removed_at timestamptz
 );
 
 create index if not exists submissions_created_at_idx on public.submissions (created_at desc);
 create index if not exists submissions_status_idx on public.submissions (status);
+create index if not exists submissions_passed_cleanup_idx
+  on public.submissions (status_changed_at) where status = 'passed' and photos_removed_at is null;
 
 -- Lock the table down: only the server (service role / secret key) can read or write it.
 alter table public.submissions enable row level security;

@@ -14,6 +14,12 @@ export const config = {
   siteUrl: (process.env.SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
 
   adminPassword: process.env.ADMIN_PASSWORD ?? "",
+  /** Vercel sends this as "Authorization: Bearer <CRON_SECRET>" when it runs the daily job. */
+  cronSecret: process.env.CRON_SECRET ?? "",
+  /** Days after an offer is marked "Passed" before its photos are deleted. */
+  passedPhotoDays: Number(process.env.PASSED_PHOTO_RETENTION_DAYS) || 30,
+  /** Hours before uploaded photos that no offer uses are deleted. */
+  orphanPhotoHours: Number(process.env.ORPHAN_PHOTO_HOURS ?? 24),
   sessionSecret: process.env.SESSION_SECRET ?? "",
 };
 
