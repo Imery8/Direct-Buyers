@@ -40,7 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-!.env.example
 
 # local dev storage (used when Supabase is not configured)
 /.data

@@ -29,7 +29,7 @@ npm run dev
 Open http://localhost:3000. With no Supabase or Resend keys:
 - Offers and photos are saved to `./.data/`.
 - Notification emails are printed to the terminal.
-- The admin password comes from `ADMIN_PASSWORD` in `.env.local` (see `.env.example`).
+- The admin password comes from `ADMIN_PASSWORD` in `.env.local`. See "Go live" below for the full list of settings.
 
 ## Go live (Vercel + Supabase + Resend)
 
@@ -42,8 +42,9 @@ Open http://localhost:3000. With no Supabase or Resend keys:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `RESEND_API_KEY`
-   - `EMAIL_FROM`
-   - `NOTIFY_EMAIL`
+   - `NOTIFY_EMAIL`: who gets offer emails (comma-separate several)
+   - `EMAIL_FROM` (optional): e.g. `Direct Auto Buyers <offers@yourdomain.com>` once a domain is verified in Resend; defaults to Resend's test sender
+   - `BUSINESS_TIMEZONE` (optional): time zone for inbox dates, defaults to `America/Chicago`
 4. Deploy, submit a test car, and check that the email arrives and its link opens the offer.
 
 The service role key stays on the server only. The browser never sees it.
