@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Thanks! — Hidden Treasures" };
+export const metadata: Metadata = { title: "Thanks! — Direct Auto Buyers" };
 
 export default function ThankYou() {
   return (
@@ -13,7 +13,7 @@ export default function ThankYou() {
       </div>
       <h1 className="mt-6 font-display text-3xl font-semibold">We got your offer!</h1>
       <p className="mt-3 text-lg text-muted">
-        Thanks for thinking of Hidden Treasures. We&rsquo;ll look over your car and photos and reach out to you
+        Thanks for thinking of Direct Auto Buyers. We&rsquo;ll look over your car and photos and reach out to you
         directly, usually within one business day.
       </p>
       <Link

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy policy — Hidden Treasures" };
+export const metadata: Metadata = { title: "Privacy policy — Direct Auto Buyers" };
 
 /**
  * Plain-language starter policy. Have the business (or their lawyer) review it before launch.
@@ -27,7 +27,7 @@ export default function Privacy() {
 
       <h2>Who can see it</h2>
       <p>
-        Your submission is visible only to the Hidden Treasures team. We use trusted service providers to host the
+        Your submission is visible only to the Direct Auto Buyers team. We use trusted service providers to host the
         website, store photos, and send email notifications, and they handle data only on our behalf.
       </p>
 

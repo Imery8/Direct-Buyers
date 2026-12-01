@@ -10,7 +10,7 @@ import { config } from "./config";
  * signed, httpOnly cookie that expires after SESSION_DAYS.
  */
 
-export const ADMIN_COOKIE = "ht_admin";
+export const ADMIN_COOKIE = "dab_admin";
 const SESSION_DAYS = 30;
 
 function secret() {

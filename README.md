@@ -1,6 +1,6 @@
-# Hidden Treasures
+# Direct Auto Buyers
 
-A one-page website where people submit their car to Hidden Treasures: photos, asking price, comments and contact info. The business gets an email for each offer with a link to a private inbox at `/admin`.
+A one-page website where people submit their car to Direct Auto Buyers: photos, asking price, comments and contact info. The business gets an email for each offer with a link to a private inbox at `/admin`.
 
 ## What's here
 
@@ -38,7 +38,7 @@ Open http://localhost:3000. With no Supabase or Resend keys:
 3. **Vercel:** import the repo and set these environment variables:
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET`: generate with `openssl rand -hex 32`
-   - `SITE_URL`: e.g. `https://hiddentreasures.com`
+   - `SITE_URL`: e.g. `https://directautobuyers.com`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `RESEND_API_KEY`

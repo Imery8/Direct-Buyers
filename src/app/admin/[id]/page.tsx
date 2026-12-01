@@ -9,7 +9,7 @@ import { digitsOnly } from "@/lib/validation";
 import { setStatus } from "../actions";
 import { StatusBadge, money } from "../ui";
 
-export const metadata: Metadata = { title: "Offer — Hidden Treasures", robots: { index: false } };
+export const metadata: Metadata = { title: "Offer — Direct Auto Buyers", robots: { index: false } };
 
 async function Detail({ params }: { params: PageProps<"/admin/[id]">["params"] }) {
   const { id } = await params;

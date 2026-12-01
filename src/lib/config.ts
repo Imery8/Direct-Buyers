@@ -1,6 +1,6 @@
 import "server-only";
 
-export const BUSINESS_NAME = "Hidden Treasures";
+export const BUSINESS_NAME = "Direct Auto Buyers";
 
 export const config = {
   supabaseUrl: process.env.SUPABASE_URL ?? "",

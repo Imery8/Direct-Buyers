@@ -7,7 +7,7 @@ import { STATUSES, STATUS_LABELS, type Status } from "@/lib/types";
 import { logout } from "./actions";
 import { StatusBadge, formatWhen, money } from "./ui";
 
-export const metadata: Metadata = { title: "Offers inbox — Hidden Treasures", robots: { index: false } };
+export const metadata: Metadata = { title: "Offers inbox — Direct Auto Buyers", robots: { index: false } };
 
 async function Inbox({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
   await requireAdmin("/admin");

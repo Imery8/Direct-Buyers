@@ -13,7 +13,7 @@ export default function Home() {
         <div className="mx-auto max-w-5xl px-5">
           <p className="mb-3 text-sm font-semibold uppercase tracking-widest text-gold">We buy cars</p>
           <h1 className="max-w-2xl font-display text-4xl font-semibold leading-tight sm:text-5xl">
-            Your car might be someone&rsquo;s hidden treasure.
+            Sell your car directly. Name your price.
           </h1>
           <p className="mt-4 max-w-xl text-lg text-white/80">
             Skip the dealership and the online listing hassle. Send us your car, set your price, and we&rsquo;ll get

@@ -544,7 +544,7 @@ export default function SellForm() {
             className="mt-0.5 h-5 w-5 shrink-0 accent-navy"
           />
           <span>
-            I agree that Hidden Treasures may contact me by phone, text, or email about my car. Submitting is not a
+            I agree that Direct Auto Buyers may contact me by phone, text, or email about my car. Submitting is not a
             commitment to sell. See our{" "}
             <a href="/privacy" target="_blank" className="font-medium text-navy underline">
               privacy policy

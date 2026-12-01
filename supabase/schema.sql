@@ -1,4 +1,4 @@
--- Hidden Treasures: run this once in the Supabase SQL editor.
+-- Direct Auto Buyers: run this once in the Supabase SQL editor.
 
 create table if not exists public.submissions (
   id            uuid primary key default gen_random_uuid(),
