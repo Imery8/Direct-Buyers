@@ -34,17 +34,17 @@ Open http://localhost:3000. With no Supabase or Resend keys:
 ## Go live (Vercel + Supabase + Resend)
 
 1. **Supabase:** create a project. In the SQL editor, run [`supabase/schema.sql`](supabase/schema.sql). It creates the `submissions` table and a private `car-photos` bucket. Then copy the project URL and **service role** key from Project Settings → API.
-2. **Resend:** create an account, verify the business's domain, and create an API key.
+2. **Resend:** create an account, verify the domain (`directautobuyersusa.com`, DNS records live in Vercel), and create an API key.
 3. **Vercel:** import the repo and set these environment variables:
    - `ADMIN_PASSWORD`
    - `SESSION_SECRET`: generate with `openssl rand -hex 32`
-   - `SITE_URL`: e.g. `https://directautobuyers.com`
+   - `SITE_URL`: `https://www.directautobuyersusa.com`
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `RESEND_API_KEY`
    - `CRON_SECRET`: generate with `openssl rand -hex 32`. Lets Vercel run the daily job (see below).
    - `NOTIFY_EMAIL`: who gets offer emails (comma-separate several)
-   - `EMAIL_FROM` (optional): e.g. `Direct Auto Buyers <offers@yourdomain.com>` once a domain is verified in Resend; defaults to Resend's test sender
+   - `EMAIL_FROM` (optional): `Direct Auto Buyers <offers@directautobuyersusa.com>` (domain verified in Resend); defaults to Resend's test sender
    - `BUSINESS_TIMEZONE` (optional): time zone for inbox dates, defaults to `America/Chicago`
    - `PASSED_PHOTO_RETENTION_DAYS` (optional): days before photos of "Passed" offers are deleted, defaults to `30`
    - `ORPHAN_PHOTO_HOURS` (optional): hours before uploaded photos that no offer uses are deleted, defaults to `24`
