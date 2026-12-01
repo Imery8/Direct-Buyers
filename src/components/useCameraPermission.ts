@@ -48,6 +48,30 @@ export function useCameraPermission(): CameraState {
   return state;
 }
 
+export type ProbeResult = { result: "allowed" | "denied" | "nocamera" | "error" | "unavailable"; ms: number };
+
+/**
+ * Briefly try the camera to learn whether it's usable. iPhone Safari reports "prompt" even when
+ * the camera is set to Deny, so asking the browser isn't enough; actually trying is the only
+ * reliable signal. Allowed → succeeds instantly. Denied → fails instantly, no prompt.
+ * Set to "Ask" → the browser shows its own permission prompt (unavoidable), then succeeds or fails.
+ */
+export async function probeCamera(): Promise<ProbeResult> {
+  const t0 = performance.now();
+  const ms = () => performance.now() - t0;
+  if (!navigator.mediaDevices?.getUserMedia) return { result: "unavailable", ms: 0 };
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+    stream.getTracks().forEach((t) => t.stop()); // we only wanted to know; the phone's camera app takes the photo
+    return { result: "allowed", ms: ms() };
+  } catch (err) {
+    const name = err instanceof DOMException ? err.name : "";
+    if (name === "NotAllowedError" || name === "SecurityError") return { result: "denied", ms: ms() };
+    if (name === "NotFoundError" || name === "OverconstrainedError") return { result: "nocamera", ms: ms() };
+    return { result: "error", ms: ms() };
+  }
+}
+
 export type Platform = "ios-safari" | "ios-other" | "android" | "in-app" | "other";
 
 export function detectPlatform(): Platform {
