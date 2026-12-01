@@ -65,7 +65,7 @@ export default function CameraHelp({
         ×
       </button>
       <p className="pr-6 font-semibold">{title}</p>
-      <p className="mt-1 text-muted">Your phone is set to block the camera for this site, so we can&rsquo;t open it.</p>
+      <p className="mt-1 text-muted">Your phone may be blocking the camera for this site.</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5">
         {steps.map((s) => (
           <li key={s}>{s}</li>

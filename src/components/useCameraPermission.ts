@@ -1,36 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
- * Tracks whether this site may use the camera.
+ * Whether the browser says the camera is blocked for this site. Never shows a prompt.
  *
- * Browsers never let a site override a "Deny": if the camera is blocked in the phone's
- * settings, the browser won't even show a prompt. So the best a site can do is:
- *  - "prompt": ask first (via getUserMedia) instead of opening a black camera screen
- *  - "denied": explain how to turn it back on, and offer the photo library instead
- *
- * "unsupported" means the browser can't tell us (older browsers, some in-app browsers);
- * we then just open the camera the normal way.
+ * Android Chrome reports "denied" when the camera is blocked, so we can show help up front.
+ * iPhone Safari reports "prompt" even when the camera is set to Deny, so there the phone opens a
+ * black camera screen and the form offers help after the seller backs out of it.
+ * "unsupported" means the browser can't tell us (e.g. Firefox, some in-app browsers).
  */
-export type CameraState = "unknown" | "granted" | "prompt" | "denied" | "nocamera" | "unsupported";
+export type CameraState = "unknown" | "granted" | "prompt" | "denied" | "unsupported";
 
-/** Ask the browser (without prompting) whether the camera is allowed for this site. */
 async function queryCameraState(onChange: (s: CameraState) => void): Promise<CameraState> {
-  if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return "unsupported";
+  if (typeof navigator === "undefined" || !navigator.permissions?.query) return "unsupported";
   try {
     const status = await navigator.permissions.query({ name: "camera" as PermissionName });
     status.onchange = () => onChange(status.state as CameraState);
     return status.state as CameraState;
   } catch {
-    return "unsupported"; // e.g. Firefox doesn't support querying "camera"
+    return "unsupported";
   }
 }
 
-export function useCameraPermission() {
+export function useCameraPermission(): CameraState {
   const [state, setState] = useState<CameraState>("unknown");
-
-  const recheck = useCallback(() => queryCameraState(setState).then(setState), []);
 
   useEffect(() => {
     let active = true;
@@ -49,27 +43,7 @@ export function useCameraPermission() {
     };
   }, []);
 
-  /** Show the browser's real permission prompt. Resolves to the resulting state. */
-  const request = useCallback(async (): Promise<CameraState | "error"> => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      stream.getTracks().forEach((t) => t.stop()); // we only wanted the permission
-      setState("granted");
-      return "granted";
-    } catch (err) {
-      const name = err instanceof DOMException ? err.name : "";
-      const next: CameraState | "error" =
-        name === "NotAllowedError" || name === "SecurityError"
-          ? "denied"
-          : name === "NotFoundError" || name === "OverconstrainedError"
-            ? "nocamera"
-            : "error"; // e.g. camera busy in another app
-      if (next !== "error") setState(next);
-      return next;
-    }
-  }, []);
-
-  return { state, request, recheck };
+  return state;
 }
 
 export type Platform = "ios-safari" | "ios-other" | "android" | "in-app" | "other";

@@ -1,9 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAKES } from "@/lib/car-data";
-import CameraCapture, { type CameraFailure } from "./CameraCapture";
 import CameraHelp from "./CameraHelp";
 import { detectPlatform, useCameraPermission } from "./useCameraPermission";
 import { CONDITIONS } from "@/lib/types";
@@ -29,7 +28,8 @@ const subscribeTouch = (cb: () => void) => {
 const useIsTouch = () =>
   useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
 
-type CameraNotice = null | "help" | "nocamera" | "busy";
+/** "help" = camera reported blocked; "help-manual" = seller asked for help after the camera didn't work. */
+type CameraNotice = null | "help" | "help-manual" | "maybe-blocked";
 
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
@@ -134,11 +134,24 @@ export default function SellForm() {
   const libraryInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const isTouch = useIsTouch();
-  const camera = useCameraPermission();
+  const cameraState = useCameraPermission();
   const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
   // If the browser reports the camera allowed after the seller visits Settings, hide the help.
-  const notice: CameraNotice = cameraNotice === "help" && camera.state === "granted" ? null : cameraNotice;
-  const [cameraOpen, setCameraOpen] = useState(false);
+  const notice: CameraNotice = cameraNotice === "help" && cameraState === "granted" ? null : cameraNotice;
+  const cameraOpened = useRef(false);
+
+  // Safety net: iPhone Safari doesn't tell sites when the camera is blocked, so the phone may show a
+  // black camera screen. If the seller backs out without a photo, offer the how-to-enable help.
+  useEffect(() => {
+    const input = cameraInput.current;
+    if (!input) return;
+    const onCancel = () => {
+      if (cameraOpened.current) setCameraNotice("maybe-blocked");
+      cameraOpened.current = false;
+    };
+    input.addEventListener("cancel", onCancel);
+    return () => input.removeEventListener("cancel", onCancel);
+  }, []);
 
   const [values, setValues] = useState({
     year: "",
@@ -222,25 +235,13 @@ export default function SellForm() {
   }
 
   function takePhoto() {
-    // Known to be blocked (Android reports this): explain instead of opening anything.
-    if (camera.state === "denied") return setCameraNotice("help");
+    // Blocked, and the browser told us (Android does): explain instead of opening a black screen.
+    if (cameraState === "denied") return setCameraNotice("help");
+    // Otherwise straight into the phone's own camera app.
     setCameraNotice(null);
-    // Browsers without a live camera API (some in-app browsers): use the phone's camera app.
-    if (!navigator.mediaDevices?.getUserMedia) return cameraInput.current?.click();
-    // Our full-screen camera. If the phone asks for permission, the camera starts right after "Allow".
-    setCameraOpen(true);
+    cameraOpened.current = true;
+    cameraInput.current?.click();
   }
-
-  const onCameraFail = useCallback((why: CameraFailure) => {
-    setCameraOpen(false);
-    setCameraNotice(why === "denied" ? "help" : why);
-  }, []);
-
-  const onCameraDone = useCallback((files: File[]) => {
-    setCameraOpen(false);
-    if (files.length) addFiles(files);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   function choosePhotos() {
     setCameraNotice(null);
@@ -313,7 +314,6 @@ export default function SellForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
-      {cameraOpen && <CameraCapture maxShots={MAX_PHOTOS - photos.length} onDone={onCameraDone} onFail={onCameraFail} />}
       {/* 1. Car */}
       <Section step={1} title="Your car">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -491,7 +491,7 @@ export default function SellForm() {
                   Up to {MAX_PHOTOS} photos. Outside, inside, odometer, and any damage help most.
                 </p>
 
-                {notice === "help" && (
+                {(notice === "help" || notice === "help-manual") && (
                   <CameraHelp
                     platform={detectPlatform()}
                     onChooseInstead={choosePhotos}
@@ -499,15 +499,16 @@ export default function SellForm() {
                     onClose={() => setCameraNotice(null)}
                   />
                 )}
-                {notice === "nocamera" && (
+                {notice === "maybe-blocked" && (
                   <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
-                    We couldn&rsquo;t find a camera on this device. Use <strong>Choose photos</strong> instead.
-                  </p>
-                )}
-                {notice === "busy" && (
-                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
-                    The camera couldn&rsquo;t start. It may be in use by another app. Close it and try again, or use{" "}
-                    <strong>Choose photos</strong>.
+                    Camera didn&rsquo;t open, or just showed a black screen?{" "}
+                    <button
+                      type="button"
+                      onClick={() => setCameraNotice("help-manual")}
+                      className="font-semibold text-navy underline"
+                    >
+                      See how to turn it on
+                    </button>
                   </p>
                 )}
               </>
@@ -530,6 +531,7 @@ export default function SellForm() {
               capture="environment"
               hidden
               onChange={(e) => {
+                cameraOpened.current = false;
                 if (e.target.files) addFiles(e.target.files);
                 e.target.value = "";
               }}
