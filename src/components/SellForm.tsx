@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation";
 import { MAKES } from "@/lib/car-data";
 import CameraHelp from "./CameraHelp";
-import { detectPlatform, probeCamera, useCameraPermission } from "./useCameraPermission";
+import { detectPlatform, useCameraPermission } from "./useCameraPermission";
 import { CONDITIONS } from "@/lib/types";
 import {
   MAX_PHOTOS,
@@ -29,7 +29,7 @@ const useIsTouch = () =>
   useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
 
 /** "help" = camera reported blocked; "help-manual" = seller asked for help after the camera didn't work. */
-type CameraNotice = null | "help" | "help-manual" | "ready" | "maybe-blocked" | "nocamera";
+type CameraNotice = null | "help" | "help-manual" | "ready" | "maybe-blocked";
 
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
@@ -136,10 +136,9 @@ export default function SellForm() {
   const isTouch = useIsTouch();
   const cameraState = useCameraPermission();
   const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
-  // If the browser reports the camera allowed after the seller visits Settings, swap the help for a "ready" note.
-  // (iPhone Safari keeps saying "prompt" even when blocked, so only a real "granted" counts; there the
-  // seller uses "I turned it on, try again", which re-tests the camera.)
-  const notice: CameraNotice = cameraNotice === "help" && cameraState === "granted" ? "ready" : cameraNotice;
+  // If the seller turned the camera back on in Settings and came back, swap the help for a "ready" note.
+  const notice: CameraNotice =
+    cameraNotice === "help" && (cameraState === "granted" || cameraState === "prompt") ? "ready" : cameraNotice;
   const cameraOpen = useRef(false);
 
   // Safety net: if the camera was opened but the seller backed out without a photo (e.g. a black
@@ -242,28 +241,10 @@ export default function SellForm() {
     cameraInput.current?.click();
   }
 
-  /** If the camera test finishes this fast, no prompt was shown and the tap still counts, so we can open the camera. */
-  const INSTANT_MS = 700;
-  const [checkingCamera, setCheckingCamera] = useState(false);
-
-  async function takePhoto() {
-    if (checkingCamera) return;
-    // Known to work this visit: straight into the camera.
-    if (cameraState === "granted") return openCamera();
+  function takePhoto() {
+    // Blocked in the phone's settings: the browser would show a black screen, so explain instead.
     if (cameraState === "denied") return setCameraNotice("help");
-
-    // iPhone Safari says "prompt" even when the camera is set to Deny, so quickly try it first.
-    setCheckingCamera(true);
-    const { result, ms } = await probeCamera();
-    setCheckingCamera(false);
-
-    if (result === "denied") return setCameraNotice("help");
-    if (result === "nocamera") return setCameraNotice("nocamera");
-    if (result === "allowed" && ms > INSTANT_MS) {
-      // The seller just answered the browser's prompt; browsers won't open the camera without a fresh tap.
-      return setCameraNotice("ready");
-    }
-    // Allowed instantly, or the browser can't tell us: open the phone's camera.
+    // Allowed or "Ask": straight into the phone's camera.
     openCamera();
   }
 
@@ -483,8 +464,7 @@ export default function SellForm() {
                   {isTouch && (
                     <button
                       type="button"
-                      onClick={() => void takePhoto()}
-                      disabled={checkingCamera}
+                      onClick={takePhoto}
                       className="flex flex-col items-center gap-1 rounded-xl bg-navy px-3 py-5 text-center text-white"
                     >
                       <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
@@ -520,18 +500,13 @@ export default function SellForm() {
                   <CameraHelp
                     platform={detectPlatform()}
                     onChooseInstead={choosePhotos}
-                    onTryAgain={() => void takePhoto()}
+                    onTryAgain={takePhoto}
                     onClose={() => setCameraNotice(null)}
                   />
                 )}
                 {notice === "ready" && (
                   <p role="status" className="mt-3 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success">
                     Camera is on. Tap <strong>Take photo</strong> to open it.
-                  </p>
-                )}
-                {notice === "nocamera" && (
-                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
-                    We couldn&rsquo;t find a camera on this device. Use <strong>Choose photos</strong> instead.
                   </p>
                 )}
                 {notice === "maybe-blocked" && (
