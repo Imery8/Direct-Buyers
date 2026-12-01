@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAKES } from "@/lib/car-data";
+import CameraCapture, { type CameraFailure } from "./CameraCapture";
 import CameraHelp from "./CameraHelp";
 import { detectPlatform, useCameraPermission } from "./useCameraPermission";
 import { CONDITIONS } from "@/lib/types";
@@ -28,7 +29,7 @@ const subscribeTouch = (cb: () => void) => {
 const useIsTouch = () =>
   useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
 
-type CameraNotice = null | "help" | "ready" | "nocamera" | "busy";
+type CameraNotice = null | "help" | "nocamera" | "busy";
 
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
@@ -135,8 +136,9 @@ export default function SellForm() {
   const isTouch = useIsTouch();
   const camera = useCameraPermission();
   const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
-  // If the seller turned the camera on in Settings and came back, swap the help for a "ready" note.
-  const notice: CameraNotice = cameraNotice === "help" && camera.state === "granted" ? "ready" : cameraNotice;
+  // If the browser reports the camera allowed after the seller visits Settings, hide the help.
+  const notice: CameraNotice = cameraNotice === "help" && camera.state === "granted" ? null : cameraNotice;
+  const [cameraOpen, setCameraOpen] = useState(false);
 
   const [values, setValues] = useState({
     year: "",
@@ -219,22 +221,26 @@ export default function SellForm() {
     });
   }
 
-  async function askForCamera() {
-    const result = await camera.request();
-    setCameraNotice(
-      result === "granted" ? "ready" : result === "denied" ? "help" : result === "nocamera" ? "nocamera" : "busy",
-    );
+  function takePhoto() {
+    // Known to be blocked (Android reports this): explain instead of opening anything.
+    if (camera.state === "denied") return setCameraNotice("help");
+    setCameraNotice(null);
+    // Browsers without a live camera API (some in-app browsers): use the phone's camera app.
+    if (!navigator.mediaDevices?.getUserMedia) return cameraInput.current?.click();
+    // Our full-screen camera. If the phone asks for permission, the camera starts right after "Allow".
+    setCameraOpen(true);
   }
 
-  function takePhoto() {
-    if (camera.state === "denied") return setCameraNotice("help");
-    if (camera.state === "nocamera") return setCameraNotice("nocamera");
-    // Ask first, so the seller sees the real permission prompt instead of a black camera screen.
-    // Browsers only open the camera from a direct tap, so after allowing they tap once more.
-    if (camera.state === "prompt") return void askForCamera();
-    setCameraNotice(null);
-    cameraInput.current?.click();
-  }
+  const onCameraFail = useCallback((why: CameraFailure) => {
+    setCameraOpen(false);
+    setCameraNotice(why === "denied" ? "help" : why);
+  }, []);
+
+  const onCameraDone = useCallback((files: File[]) => {
+    setCameraOpen(false);
+    if (files.length) addFiles(files);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function choosePhotos() {
     setCameraNotice(null);
@@ -307,6 +313,7 @@ export default function SellForm() {
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
+      {cameraOpen && <CameraCapture maxShots={MAX_PHOTOS - photos.length} onDone={onCameraDone} onFail={onCameraFail} />}
       {/* 1. Car */}
       <Section step={1} title="Your car">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
@@ -488,14 +495,9 @@ export default function SellForm() {
                   <CameraHelp
                     platform={detectPlatform()}
                     onChooseInstead={choosePhotos}
-                    onTryAgain={() => void askForCamera()}
+                    onTryAgain={takePhoto}
                     onClose={() => setCameraNotice(null)}
                   />
-                )}
-                {notice === "ready" && (
-                  <p role="status" className="mt-3 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success">
-                    Camera is on. Tap <strong>Take photo</strong> to open it.
-                  </p>
                 )}
                 {notice === "nocamera" && (
                   <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
