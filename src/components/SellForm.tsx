@@ -3,8 +3,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAKES } from "@/lib/car-data";
-import CameraHelp from "./CameraHelp";
-import { detectPlatform, useCameraPermission } from "./useCameraPermission";
+import CameraHelp, { detectPlatform } from "./CameraHelp";
 import { CONDITIONS } from "@/lib/types";
 import {
   MAX_PHOTOS,
@@ -28,8 +27,7 @@ const subscribeTouch = (cb: () => void) => {
 const useIsTouch = () =>
   useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
 
-/** "help" = camera reported blocked; "help-manual" = seller asked for help after the camera didn't work. */
-type CameraNotice = null | "help" | "help-manual" | "maybe-blocked";
+type CameraNotice = null | "help" | "maybe-blocked";
 
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
@@ -131,27 +129,23 @@ function Section({ step, title, children }: { step: number; title: string; child
 export default function SellForm() {
   const router = useRouter();
   const ids = useId();
-  const libraryInput = useRef<HTMLInputElement>(null);
-  const cameraInput = useRef<HTMLInputElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const isTouch = useIsTouch();
-  const cameraState = useCameraPermission();
   const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
-  // If the browser reports the camera allowed after the seller visits Settings, hide the help.
-  const notice: CameraNotice = cameraNotice === "help" && cameraState === "granted" ? null : cameraNotice;
-  const cameraOpened = useRef(false);
+  const pickerOpen = useRef(false);
 
-  // Safety net: iPhone Safari doesn't tell sites when the camera is blocked, so the phone may show a
-  // black camera screen. If the seller backs out without a photo, offer the how-to-enable help.
+  // Safety net for phones: iPhone Safari doesn't tell sites when the camera is blocked, so choosing
+  // "Take Photo" can show a black screen. If the seller backs out without adding anything, offer help.
   useEffect(() => {
-    const input = cameraInput.current;
+    const input = fileInput.current;
     if (!input) return;
     const onCancel = () => {
-      if (cameraOpened.current) setCameraNotice("maybe-blocked");
-      cameraOpened.current = false;
+      if (pickerOpen.current && isTouch) setCameraNotice("maybe-blocked");
+      pickerOpen.current = false;
     };
     input.addEventListener("cancel", onCancel);
     return () => input.removeEventListener("cancel", onCancel);
-  }, []);
+  }, [isTouch]);
 
   const [values, setValues] = useState({
     year: "",
@@ -234,18 +228,10 @@ export default function SellForm() {
     });
   }
 
-  function takePhoto() {
-    // Blocked, and the browser told us (Android does): explain instead of opening a black screen.
-    if (cameraState === "denied") return setCameraNotice("help");
-    // Otherwise straight into the phone's own camera app.
+  function openPicker() {
     setCameraNotice(null);
-    cameraOpened.current = true;
-    cameraInput.current?.click();
-  }
-
-  function choosePhotos() {
-    setCameraNotice(null);
-    libraryInput.current?.click();
+    pickerOpen.current = true;
+    fileInput.current?.click();
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -454,84 +440,46 @@ export default function SellForm() {
             )}
 
             {photos.length < MAX_PHOTOS && (
-              <>
-                <div className={`grid gap-3 ${isTouch ? "grid-cols-2" : "grid-cols-1"}`}>
-                  {isTouch && (
-                    <button
-                      type="button"
-                      onClick={takePhoto}
-                      className="flex flex-col items-center gap-1 rounded-xl bg-navy px-3 py-5 text-center text-white"
-                    >
-                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
-                        <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.2-1.8A1.5 1.5 0 0 1 9.55 3.5h4.9a1.5 1.5 0 0 1 1.25.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
-                        <circle cx="12" cy="12.5" r="3.5" />
-                      </svg>
-                      <span className="font-semibold">Take photo</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={choosePhotos}
-                    className={`flex flex-col items-center gap-1 rounded-xl px-3 py-5 text-center ${
-                      isTouch ? "text-ink ring-1 ring-line hover:bg-cream" : "hover:bg-cream"
-                    }`}
-                  >
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-navy" aria-hidden>
-                      <rect x="3" y="4" width="18" height="16" rx="2.5" />
-                      <circle cx="9" cy="10" r="1.8" />
-                      <path d="m21 16-5-5-9 9" />
-                    </svg>
-                    <span className="font-semibold">
-                      {isTouch ? "Choose photos" : photos.length ? "Add more photos" : "Choose photos"}
-                    </span>
-                    {!isTouch && <span className="text-sm text-muted">or drag them here</span>}
-                  </button>
-                </div>
-                <p className="mt-3 text-center text-sm text-muted">
-                  Up to {MAX_PHOTOS} photos. Outside, inside, odometer, and any damage help most.
-                </p>
-
-                {(notice === "help" || notice === "help-manual") && (
-                  <CameraHelp
-                    platform={detectPlatform()}
-                    onChooseInstead={choosePhotos}
-                    onTryAgain={takePhoto}
-                    onClose={() => setCameraNotice(null)}
-                  />
-                )}
-                {notice === "maybe-blocked" && (
-                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
-                    Camera didn&rsquo;t open, or just showed a black screen?{" "}
-                    <button
-                      type="button"
-                      onClick={() => setCameraNotice("help-manual")}
-                      className="font-semibold text-navy underline"
-                    >
-                      See how to turn it on
-                    </button>
-                  </p>
-                )}
-              </>
+              <button
+                type="button"
+                onClick={openPicker}
+                className="flex w-full flex-col items-center gap-1 rounded-xl px-4 py-6 text-center hover:bg-cream"
+              >
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-navy" aria-hidden>
+                  <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.2-1.8A1.5 1.5 0 0 1 9.55 3.5h4.9a1.5 1.5 0 0 1 1.25.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
+                  <circle cx="12" cy="12.5" r="3.5" />
+                </svg>
+                <span className="font-semibold text-ink">
+                  {photos.length ? "Add more photos" : "Add photos"}
+                </span>
+                <span className="text-sm text-muted">
+                  Take or choose up to {MAX_PHOTOS}. Outside, inside, odometer, and any damage help most.
+                </span>
+              </button>
+            )}
+            {cameraNotice === "maybe-blocked" && (
+              <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
+                Camera didn&rsquo;t open, or just showed a black screen?{" "}
+                <button type="button" onClick={() => setCameraNotice("help")} className="font-semibold text-navy underline">
+                  See how to turn it on
+                </button>
+              </p>
+            )}
+            {cameraNotice === "help" && (
+              <CameraHelp
+                platform={detectPlatform()}
+                onTryAgain={openPicker}
+                onClose={() => setCameraNotice(null)}
+              />
             )}
             <input
-              ref={libraryInput}
+              ref={fileInput}
               type="file"
               accept="image/*,.heic,.heif"
               multiple
               hidden
               onChange={(e) => {
-                if (e.target.files) addFiles(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <input
-              ref={cameraInput}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              hidden
-              onChange={(e) => {
-                cameraOpened.current = false;
+                pickerOpen.current = false;
                 if (e.target.files) addFiles(e.target.files);
                 e.target.value = "";
               }}
@@ -555,7 +503,7 @@ export default function SellForm() {
               inputMode="numeric"
               value={values.askingPrice}
               onChange={(e) => set("askingPrice")(formatNumber(e.target.value))}
-              placeholder="12,500"
+              placeholder="0"
               aria-invalid={invalid("askingPrice")}
               className={`${inputCls(errors.askingPrice)} pl-8 text-lg font-semibold`}
             />

@@ -1,6 +1,20 @@
 "use client";
 
-import type { Platform } from "./useCameraPermission";
+export type Platform = "ios-safari" | "ios-other" | "android" | "in-app" | "other";
+
+/** Which set of "turn the camera back on" steps to show. */
+export function detectPlatform(): Platform {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent;
+  if (/FBAN|FBAV|Instagram|Line\/|GSA\/|Snapchat|TikTok|wv\)/i.test(ua)) return "in-app";
+  if (/Android/.test(ua)) return "android";
+  // iPads report themselves as Macs; a Mac with a touchscreen is an iPad.
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios) return /CriOS|FxiOS|EdgiOS/.test(ua) ? "ios-other" : "ios-safari";
+  return "other";
+}
+
+const AGAIN = "Come back here and tap Add photos again.";
 
 const STEPS: Record<Platform, { title: string; steps: string[] }> = {
   "ios-safari": {
@@ -8,48 +22,37 @@ const STEPS: Record<Platform, { title: string; steps: string[] }> = {
     steps: [
       "Tap the page menu (aA or ⋯) in the address bar, then Website Settings → Camera → Allow.",
       "If that doesn't help: open the Settings app → Apps → Safari → Camera → choose Ask or Allow.",
-      "Come back here and tap Take photo again.",
+      AGAIN,
     ],
   },
   "ios-other": {
     title: "Turn on the camera for your browser",
-    steps: [
-      "Open the Settings app, find your browser (e.g. Chrome) in the Apps list, and turn on Camera.",
-      "Come back here and tap Take photo again.",
-    ],
+    steps: ["Open the Settings app, find your browser (e.g. Chrome) in the Apps list, and turn on Camera.", AGAIN],
   },
   android: {
     title: "Turn on the camera in Chrome",
     steps: [
       "Tap the icon to the left of the web address → Permissions (or Site settings) → Camera → Allow.",
       "If it's blocked for every site: Chrome menu ⋮ → Settings → Site settings → Camera → allow it.",
-      "Come back here and tap Take photo again.",
+      AGAIN,
     ],
   },
   "in-app": {
     title: "This app's browser can't use the camera",
-    steps: [
-      "Open this page in Safari or Chrome instead: tap ⋯ or the share button, then Open in browser.",
-      "Or choose photos you already took (below).",
-    ],
+    steps: ["Open this page in Safari or Chrome instead: tap ⋯ or the share button, then Open in browser."],
   },
   other: {
-    title: "Camera access is blocked",
-    steps: [
-      "Open your browser's site settings for this page and allow the camera.",
-      "Come back here and tap Take photo again.",
-    ],
+    title: "Camera access may be blocked",
+    steps: ["Open your browser's site settings for this page and allow the camera.", AGAIN],
   },
 };
 
 export default function CameraHelp({
   platform,
-  onChooseInstead,
   onTryAgain,
   onClose,
 }: {
   platform: Platform;
-  onChooseInstead: () => void;
   onTryAgain: () => void;
   onClose: () => void;
 }) {
@@ -71,16 +74,12 @@ export default function CameraHelp({
           <li key={s}>{s}</li>
         ))}
       </ol>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={onChooseInstead} className="rounded-lg bg-navy px-3 py-2 font-semibold text-white">
-          Choose photos instead
-        </button>
-        {platform !== "in-app" && (
-          <button type="button" onClick={onTryAgain} className="rounded-lg px-3 py-2 font-semibold text-navy ring-1 ring-line">
-            I turned it on, try again
-          </button>
-        )}
-      </div>
+      <p className="mt-2 text-muted">
+        Or use photos you already took: tap <strong>Add photos</strong> and choose <strong>Photo Library</strong>.
+      </p>
+      <button type="button" onClick={onTryAgain} className="mt-3 rounded-lg bg-navy px-3 py-2 font-semibold text-white">
+        Try again
+      </button>
     </div>
   );
 }
