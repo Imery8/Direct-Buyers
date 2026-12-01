@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { MAKES } from "@/lib/car-data";
+import CameraHelp from "./CameraHelp";
+import { detectPlatform, useCameraPermission } from "./useCameraPermission";
 import { CONDITIONS } from "@/lib/types";
 import {
   MAX_PHOTOS,
@@ -17,6 +19,17 @@ type Photo = { id: string; file: File; preview: string };
 type Errors = FieldErrors & { consent?: string; form?: string };
 
 const YEARS = Array.from({ length: MAX_YEAR - 1950 + 1 }, (_, i) => MAX_YEAR - i);
+/** True on phones/tablets (finger input), where a separate "Take photo" button makes sense. */
+const subscribeTouch = (cb: () => void) => {
+  const mq = window.matchMedia("(pointer: coarse)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+};
+const useIsTouch = () =>
+  useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
+
+type CameraNotice = null | "help" | "ready" | "nocamera" | "busy";
+
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
 // ---------- helpers ----------
@@ -117,7 +130,13 @@ function Section({ step, title, children }: { step: number; title: string; child
 export default function SellForm() {
   const router = useRouter();
   const ids = useId();
-  const fileInput = useRef<HTMLInputElement>(null);
+  const libraryInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
+  const isTouch = useIsTouch();
+  const camera = useCameraPermission();
+  const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
+  // If the seller turned the camera on in Settings and came back, swap the help for a "ready" note.
+  const notice: CameraNotice = cameraNotice === "help" && camera.state === "granted" ? "ready" : cameraNotice;
 
   const [values, setValues] = useState({
     year: "",
@@ -198,6 +217,28 @@ export default function SellForm() {
       const p = cur.find((x) => x.id === id)!;
       return [p, ...cur.filter((x) => x.id !== id)];
     });
+  }
+
+  async function askForCamera() {
+    const result = await camera.request();
+    setCameraNotice(
+      result === "granted" ? "ready" : result === "denied" ? "help" : result === "nocamera" ? "nocamera" : "busy",
+    );
+  }
+
+  function takePhoto() {
+    if (camera.state === "denied") return setCameraNotice("help");
+    if (camera.state === "nocamera") return setCameraNotice("nocamera");
+    // Ask first, so the seller sees the real permission prompt instead of a black camera screen.
+    // Browsers only open the camera from a direct tap, so after allowing they tap once more.
+    if (camera.state === "prompt") return void askForCamera();
+    setCameraNotice(null);
+    cameraInput.current?.click();
+  }
+
+  function choosePhotos() {
+    setCameraNotice(null);
+    libraryInput.current?.click();
   }
 
   async function onSubmit(e: React.FormEvent) {
@@ -406,28 +447,85 @@ export default function SellForm() {
             )}
 
             {photos.length < MAX_PHOTOS && (
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                className="flex w-full flex-col items-center gap-1 rounded-xl px-4 py-6 text-center hover:bg-cream"
-              >
-                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-navy" aria-hidden>
-                  <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.2-1.8A1.5 1.5 0 0 1 9.55 3.5h4.9a1.5 1.5 0 0 1 1.25.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
-                  <circle cx="12" cy="12.5" r="3.5" />
-                </svg>
-                <span className="font-semibold text-ink">
-                  {photos.length ? "Add more photos" : "Add photos"}
-                </span>
-                <span className="text-sm text-muted">
-                  Take or choose up to {MAX_PHOTOS}. Outside, inside, odometer, and any damage help most.
-                </span>
-              </button>
+              <>
+                <div className={`grid gap-3 ${isTouch ? "grid-cols-2" : "grid-cols-1"}`}>
+                  {isTouch && (
+                    <button
+                      type="button"
+                      onClick={takePhoto}
+                      className="flex flex-col items-center gap-1 rounded-xl bg-navy px-3 py-5 text-center text-white"
+                    >
+                      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden>
+                        <path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.2-1.8A1.5 1.5 0 0 1 9.55 3.5h4.9a1.5 1.5 0 0 1 1.25.7L16.9 6h1.6A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" />
+                        <circle cx="12" cy="12.5" r="3.5" />
+                      </svg>
+                      <span className="font-semibold">Take photo</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={choosePhotos}
+                    className={`flex flex-col items-center gap-1 rounded-xl px-3 py-5 text-center ${
+                      isTouch ? "text-ink ring-1 ring-line hover:bg-cream" : "hover:bg-cream"
+                    }`}
+                  >
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="text-navy" aria-hidden>
+                      <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                      <circle cx="9" cy="10" r="1.8" />
+                      <path d="m21 16-5-5-9 9" />
+                    </svg>
+                    <span className="font-semibold">
+                      {isTouch ? "Choose photos" : photos.length ? "Add more photos" : "Choose photos"}
+                    </span>
+                    {!isTouch && <span className="text-sm text-muted">or drag them here</span>}
+                  </button>
+                </div>
+                <p className="mt-3 text-center text-sm text-muted">
+                  Up to {MAX_PHOTOS} photos. Outside, inside, odometer, and any damage help most.
+                </p>
+
+                {notice === "help" && (
+                  <CameraHelp
+                    platform={detectPlatform()}
+                    onChooseInstead={choosePhotos}
+                    onTryAgain={() => void askForCamera()}
+                    onClose={() => setCameraNotice(null)}
+                  />
+                )}
+                {notice === "ready" && (
+                  <p role="status" className="mt-3 rounded-xl bg-success/10 px-4 py-3 text-sm font-medium text-success">
+                    Camera is on. Tap <strong>Take photo</strong> to open it.
+                  </p>
+                )}
+                {notice === "nocamera" && (
+                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
+                    We couldn&rsquo;t find a camera on this device. Use <strong>Choose photos</strong> instead.
+                  </p>
+                )}
+                {notice === "busy" && (
+                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
+                    The camera couldn&rsquo;t start. It may be in use by another app. Close it and try again, or use{" "}
+                    <strong>Choose photos</strong>.
+                  </p>
+                )}
+              </>
             )}
             <input
-              ref={fileInput}
+              ref={libraryInput}
               type="file"
               accept="image/*,.heic,.heif"
               multiple
+              hidden
+              onChange={(e) => {
+                if (e.target.files) addFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <input
+              ref={cameraInput}
+              type="file"
+              accept="image/*"
+              capture="environment"
               hidden
               onChange={(e) => {
                 if (e.target.files) addFiles(e.target.files);
