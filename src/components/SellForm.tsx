@@ -28,8 +28,7 @@ const subscribeTouch = (cb: () => void) => {
 const useIsTouch = () =>
   useSyncExternalStore(subscribeTouch, () => window.matchMedia("(pointer: coarse)").matches, () => false);
 
-/** "help" = camera reported blocked; "help-manual" = seller asked for help after the camera didn't work. */
-type CameraNotice = null | "help" | "help-manual" | "ready" | "maybe-blocked";
+type CameraNotice = null | "help" | "ready" | "nocamera" | "busy";
 
 const PLACEHOLDER_FOLDER = "submissions/00000000-0000-0000-0000-000000000000";
 
@@ -134,25 +133,10 @@ export default function SellForm() {
   const libraryInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const isTouch = useIsTouch();
-  const cameraState = useCameraPermission();
+  const camera = useCameraPermission();
   const [cameraNotice, setCameraNotice] = useState<CameraNotice>(null);
-  // If the seller turned the camera back on in Settings and came back, swap the help for a "ready" note.
-  const notice: CameraNotice =
-    cameraNotice === "help" && (cameraState === "granted" || cameraState === "prompt") ? "ready" : cameraNotice;
-  const cameraOpen = useRef(false);
-
-  // Safety net: if the camera was opened but the seller backed out without a photo (e.g. a black
-  // screen because the camera is blocked in a way the browser didn't report), offer the help.
-  useEffect(() => {
-    const input = cameraInput.current;
-    if (!input) return;
-    const onCancel = () => {
-      if (cameraOpen.current) setCameraNotice("maybe-blocked");
-      cameraOpen.current = false;
-    };
-    input.addEventListener("cancel", onCancel);
-    return () => input.removeEventListener("cancel", onCancel);
-  }, []);
+  // If the seller turned the camera on in Settings and came back, swap the help for a "ready" note.
+  const notice: CameraNotice = cameraNotice === "help" && camera.state === "granted" ? "ready" : cameraNotice;
 
   const [values, setValues] = useState({
     year: "",
@@ -235,17 +219,21 @@ export default function SellForm() {
     });
   }
 
-  function openCamera() {
-    setCameraNotice(null);
-    cameraOpen.current = true;
-    cameraInput.current?.click();
+  async function askForCamera() {
+    const result = await camera.request();
+    setCameraNotice(
+      result === "granted" ? "ready" : result === "denied" ? "help" : result === "nocamera" ? "nocamera" : "busy",
+    );
   }
 
   function takePhoto() {
-    // Blocked in the phone's settings: the browser would show a black screen, so explain instead.
-    if (cameraState === "denied") return setCameraNotice("help");
-    // Allowed or "Ask": straight into the phone's camera.
-    openCamera();
+    if (camera.state === "denied") return setCameraNotice("help");
+    if (camera.state === "nocamera") return setCameraNotice("nocamera");
+    // Ask first, so the seller sees the real permission prompt instead of a black camera screen.
+    // Browsers only open the camera from a direct tap, so after allowing they tap once more.
+    if (camera.state === "prompt") return void askForCamera();
+    setCameraNotice(null);
+    cameraInput.current?.click();
   }
 
   function choosePhotos() {
@@ -496,11 +484,11 @@ export default function SellForm() {
                   Up to {MAX_PHOTOS} photos. Outside, inside, odometer, and any damage help most.
                 </p>
 
-                {(notice === "help" || notice === "help-manual") && (
+                {notice === "help" && (
                   <CameraHelp
                     platform={detectPlatform()}
                     onChooseInstead={choosePhotos}
-                    onTryAgain={takePhoto}
+                    onTryAgain={() => void askForCamera()}
                     onClose={() => setCameraNotice(null)}
                   />
                 )}
@@ -509,16 +497,15 @@ export default function SellForm() {
                     Camera is on. Tap <strong>Take photo</strong> to open it.
                   </p>
                 )}
-                {notice === "maybe-blocked" && (
+                {notice === "nocamera" && (
                   <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
-                    Camera didn&rsquo;t open, or just showed a black screen?{" "}
-                    <button
-                      type="button"
-                      onClick={() => setCameraNotice("help-manual")}
-                      className="font-semibold text-navy underline"
-                    >
-                      See how to turn it on
-                    </button>
+                    We couldn&rsquo;t find a camera on this device. Use <strong>Choose photos</strong> instead.
+                  </p>
+                )}
+                {notice === "busy" && (
+                  <p role="status" className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm text-ink">
+                    The camera couldn&rsquo;t start. It may be in use by another app. Close it and try again, or use{" "}
+                    <strong>Choose photos</strong>.
                   </p>
                 )}
               </>
@@ -541,7 +528,6 @@ export default function SellForm() {
               capture="environment"
               hidden
               onChange={(e) => {
-                cameraOpen.current = false;
                 if (e.target.files) addFiles(e.target.files);
                 e.target.value = "";
               }}
