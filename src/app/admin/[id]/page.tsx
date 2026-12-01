@@ -7,7 +7,7 @@ import { getPhotoUrls, getSubmission } from "@/lib/store";
 import { STATUSES, STATUS_LABELS } from "@/lib/types";
 import { digitsOnly } from "@/lib/validation";
 import { setStatus } from "../actions";
-import { StatusBadge, money } from "../ui";
+import { StatusBadge, formatWhenFull, money } from "../ui";
 
 export const metadata: Metadata = { title: "Offer — Direct Auto Buyers", robots: { index: false } };
 
@@ -25,7 +25,7 @@ async function Detail({ params }: { params: PageProps<"/admin/[id]">["params"] }
     ["Mileage", `${s.mileage.toLocaleString("en-US")} mi`],
     ["Condition", s.condition ?? "Not given"],
     ["ZIP code", s.zip],
-    ["Submitted", new Date(s.createdAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })],
+    ["Submitted", formatWhenFull(s.createdAt)],
   ];
 
   return (
